@@ -21,22 +21,46 @@ function catalogCover(item, type) {
   return mediaUrl(candidates.find(shareImage) || candidates[0] || "");
 }
 
+// 只调整公开目录的展示文字，不改文件名、地址、标识或服务器原文。
+function catalogText(text) {
+  if (typeof text !== "string") return text;
+  return text.replace(/视频号ID/g, "微信 Channels ID").replace(/短视频(?!号)/g, "短片")
+    .replace(/照片[和/]视频(?!号)/g, "照片和录像")
+    .replace(/精彩视频存档/g, "精彩录像存档");
+}
+
+function catalogDetail(item) {
+  return {
+    ...item,
+    title: catalogText(item.title), category: catalogText(item.category),
+    intro: catalogText(item.intro), description: catalogText(item.description),
+    highlights: (item.highlights || []).map(catalogText),
+    schedule: (item.schedule || []).map(step => step && typeof step === "object" ? { ...step, item: catalogText(step.item) } : step),
+    media: (item.media || []).map(entry => ({
+      ...entry, title: catalogText(entry.title), caption: catalogText(entry.caption)
+    }))
+  };
+}
+
 function cardView(item, type) {
   const media = Array.isArray(item.media) ? item.media : [];
   const count = type === "cases" ? media.length : (item.images || []).length + (item.videos || []).length;
   const cover = catalogCover(item, type);
+  const title = catalogText(item.title);
+  const category = catalogText(item.category);
+  const intro = catalogText(item.intro || item.description);
   return {
     id: item.id,
-    title: item.title || "未命名内容",
+    title: title || "未命名内容",
     city: item.city || "",
-    category: item.category || "",
-    intro: item.intro || item.description || "",
+    category: category || "",
+    intro: intro || "",
     price: item.price || "",
     dateLabel: item.dateLabel || "",
     count,
     cover,
     shareCover: shareImage(cover),
-    searchText: [item.title, item.category, item.city, item.region, item.activityType,
+    searchText: [title, category, intro, item.title, item.category, item.city, item.region, item.activityType,
       item.intro, item.description, ...(Array.isArray(item.tags) ? item.tags : [])]
       .filter(Boolean).join(" ").toLocaleLowerCase()
   };
@@ -50,10 +74,10 @@ function filterCatalogCards(cards, query) {
 
 function sharePayload(item, type) {
   return {
-    title: `${item.title || "活动内容"}｜${type === "cases" ? "精彩案例" : "活动 SOP"}`,
+    title: `${catalogText(item.title) || "活动内容"}｜${type === "cases" ? "精彩案例" : "活动 SOP"}`,
     path: catalogPath(type, item.id),
     ...(shareImage(catalogCover(item, type)) ? { imageUrl: shareImage(catalogCover(item, type)) } : {})
   };
 }
 
-module.exports = { catalogPath, cardView, catalogCover, shareImage, sharePayload, filterCatalogCards };
+module.exports = { catalogPath, catalogDetail, cardView, catalogCover, shareImage, sharePayload, filterCatalogCards };

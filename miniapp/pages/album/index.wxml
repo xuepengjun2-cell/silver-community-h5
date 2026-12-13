@@ -18,17 +18,17 @@
     <view class="tabs">
       <view class="tab {{tab === 'all' ? 'active' : ''}}" data-tab="all" bindtap="onTab">全部 {{tiles.length}}</view>
       <view class="tab {{tab === 'image' ? 'active' : ''}}" data-tab="image" bindtap="onTab">照片 {{imageCount}}</view>
-      <view class="tab {{tab === 'video' ? 'active' : ''}}" data-tab="video" bindtap="onTab">视频 {{videoCount}}</view>
+      <view class="tab {{tab === 'video' ? 'active' : ''}}" data-tab="video" bindtap="onTab">录像 {{videoCount}}</view>
     </view>
     <view wx:if="{{shown.length}}" class="media-grid">
       <view wx:for="{{shown}}" wx:key="index" class="media-tile card" data-index="{{item.index}}" bindtap="onMedia">
         <image wx:if="{{item.imageUrl}}" class="tile-image" src="{{item.imageUrl}}" mode="aspectFill" lazy-load="true" data-index="{{item.index}}" data-url="{{item.imageUrl}}" binderror="onPosterError"/>
-        <view wx:else class="tile-video"><text class="play-icon">▶</text><text>点开观看视频</text></view>
+        <view wx:else class="tile-video"><text class="play-icon">▶</text><text>点开播放</text></view>
         <view wx:if="{{item.type === 'video' && item.imageUrl}}" class="tile-play">▶</view>
         <view class="tile-name">{{item.name}}</view>
       </view>
     </view>
-    <view wx:else class="state">这个分类暂时没有照片或视频</view>
-    <view class="notice album-note">点开照片或视频后，可保存符合格式的 JPG、PNG 或 MP4 交付版，不需要登录；尚未生成交付版的素材会显示原因。</view>
+    <view wx:else class="state">这个分类暂时没有内容</view>
+    <view class="notice album-note">点开后可直接保存 JPG、PNG 照片和 MP4 录像，无需登录。暂时无法保存时，页面会显示原因。</view>
   </block>
 </view>

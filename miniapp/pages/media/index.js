@@ -28,7 +28,7 @@ Page({
       const media = (project.media || [])[this.index];
       if (!media || !trustedMediaUrl(media)) throw new Error("素材不存在或已经移除。");
       const eligibility = saveEligibility(media);
-      wx.setNavigationBarTitle({ title: media.type === "video" ? "保存活动视频" : "保存活动照片" });
+      wx.setNavigationBarTitle({ title: media.type === "video" ? "保存活动录像" : "保存活动照片" });
       this.setData({
         loading: false, project, media, poster: videoPosterSources(media).poster, index: this.index, count: project.media.length,
         name: displayName(media, this.index), canSave: eligibility.ok, reason: eligibility.reason

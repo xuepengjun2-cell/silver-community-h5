@@ -23,7 +23,7 @@ async function prepareMedia(wxApi, source, type) {
   // 客户端先压缩以降低流量；最终格式、编码和大小仍由服务端验证/转为 MP4。
   const result = await callWx(wxApi, "compressVideo", { src: source, quality: "medium" });
   const info = await callWx(wxApi, "getFileInfo", { filePath: result.tempFilePath });
-  if (!info.size || info.size >= MAX_VIDEO) throw new Error("压缩后仍超过 190 MB，请分段上传这段视频；不会上传原片。");
+  if (!info.size || info.size >= MAX_VIDEO) throw new Error("压缩后须小于 190 MB，请分段上传录像。原片不会上传。");
   return { path: result.tempFilePath, size: info.size };
 }
 
@@ -44,7 +44,7 @@ function uploadFile(wxApi, { projectId, type, path, token, onProgress }) {
       },
       fail(error) {
         reject(new Error(isTimeout(error)
-          ? "网络较慢，上传超时。请连接 Wi-Fi 后重试，较长的视频请分段上传。"
+          ? "网络较慢，上传超时。请连接 Wi-Fi 后重试，较长的录像请分段上传。"
           : error.errMsg || "上传中断，请检查网络。"));
       }
     });
@@ -56,7 +56,7 @@ async function uploadMedia(wxApi, { projectId, source, type, token, onProgress =
   const prepared = await prepareMedia(wxApi, source, type);
   const result = await uploadFile(wxApi, { projectId, type, path: prepared.path, token, onProgress });
   if (type === "image") return result;
-  if (!result.jobId) throw new Error("视频未获得处理编号，请联系管理员核查。") ;
+  if (!result.jobId) throw new Error("录像未获得处理编号，请联系管理员核查。") ;
   return result;
 }
 

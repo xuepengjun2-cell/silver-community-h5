@@ -83,7 +83,7 @@ Page({
       if (!session) return wx.redirectTo({ url: "/pages/login/index" });
       this.setData({ busy: true });
       for (let i = 0; i < result.tempFiles.length; i++) {
-        this.setData({ progress: `处理第 ${i + 1}/${result.tempFiles.length} 个${type === "image" ? "照片" : "视频"}…` });
+        this.setData({ progress: `处理第 ${i + 1}/${result.tempFiles.length} 个${type === "image" ? "照片" : "录像"}…` });
         const uploaded = await uploadMedia(wx, {
           projectId: this.projectId, source: result.tempFiles[i].tempFilePath,
           type, token: session.token,
@@ -109,12 +109,12 @@ Page({
       if (!session) return;
       const result = await getVideoJob(wx, { projectId: this.projectId, jobId, token: session.token });
       if (result.status === "ready") {
-        this.setData({ progress: "视频交付版已生成，可以分享给客户。", jobId: "" });
+        this.setData({ progress: "录像已处理好，可以分享给客户。", jobId: "" });
         this.load();
         return;
       }
       if (result.status === "failed") {
-        this.setData({ progress: `视频未发布：${result.error || "处理失败"}`, jobId: "" });
+        this.setData({ progress: `录像未发布：${result.error || "处理失败"}`, jobId: "" });
         return;
       }
       this.pollTimer = setTimeout(() => this.pollJob(jobId), 3000);

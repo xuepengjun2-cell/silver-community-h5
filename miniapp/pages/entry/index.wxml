@@ -46,5 +46,5 @@
     </view>
     <button class="entry-secondary entry-guest" bindtap="onGuest">继续浏览公开活动与案例</button>
   </block>
-  <view wx:if="{{!showApply && authMode !== 'bind'}}" class="notice entry-notice">看照片和视频，直接打开主办方分享的相册即可，无需注册。</view>
+  <view wx:if="{{!showApply && authMode !== 'bind'}}" class="notice entry-notice">直接打开主办方分享的相册即可查看，无需注册。</view>
 </view>

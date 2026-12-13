@@ -72,14 +72,14 @@ function saveEligibility(media) {
     return { ok: true, reason: "" };
   }
   const source = saveSource(media);
-  if (!isMp4(source)) return { ok: false, reason: "原视频不是 MP4，请主办方上传可保存的 MP4 版本。" };
-  if (!Number.isFinite(Number(source.size)) || Number(source.size) <= 0) return { ok: false, reason: "视频大小尚未确认，请联系活动主办方补全交付文件。" };
-  if (Number(source.size) > MAX_VIDEO_BYTES) return { ok: false, reason: "视频超过 200 MB，请主办方上传压缩后的 MP4 版本。" };
+  if (!isMp4(source)) return { ok: false, reason: "原文件格式不支持保存，请主办方上传 MP4 版本。" };
+  if (!Number.isFinite(Number(source.size)) || Number(source.size) <= 0) return { ok: false, reason: "录像大小尚未确认，请联系活动主办方补全交付文件。" };
+  if (Number(source.size) > MAX_VIDEO_BYTES) return { ok: false, reason: "录像超过 200 MB，请主办方上传压缩后的 MP4 版本。" };
   return { ok: true, reason: "" };
 }
 
 function displayName(media, index) {
-  return String(media && media.title || "").trim() || `${media && media.type === "video" ? "视频" : "照片"} ${index + 1}`;
+  return String(media && media.title || "").trim() || `${media && media.type === "video" ? "录像" : "照片"} ${index + 1}`;
 }
 
 module.exports = {

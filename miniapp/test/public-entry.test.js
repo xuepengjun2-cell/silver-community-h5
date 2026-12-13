@@ -175,3 +175,48 @@ test("旧login入口转发保留安全回跳，通用分享落公开内容且不
   assert.equal(wx.navigations.at(-1), "/pages/entry/index?mode=login");
   delete global.wx;
 });
+
+test("登录说明直达分享相册，上传、播放和保存入口区分照片与录像", () => {
+  const view = page => fs.readFileSync(path.join(__dirname, "../pages", page, "index.wxml"), "utf8");
+  assert.match(view("entry"), /直接打开主办方分享的相册即可查看，无需注册。/);
+  for (const page of ["entry", "workbench", "catalog", "manage", "album", "media"]) assert.doesNotMatch(view(page), /视频/);
+  assert.match(view("manage"), /bindtap="onVideo"[^>]*>＋ 上传录像/);
+  assert.match(view("album"), /data-tab="video" bindtap="onTab">录像/);
+  assert.match(view("catalog"), /保存录像/);
+  assert.match(view("media"), /<video .*controls="true"/);
+});
+
+test("公开卡片、详情和分享统一用语，保留原文检索、署名和文件地址", async t => {
+  t.after(() => { delete global.wx; });
+  const { cardView, catalogDetail, sharePayload, filterCatalogCards } = require("../utils/catalog");
+  const activity = catalogDetail({
+    highlights: ["适合短视频记录", "精彩视频存档"], schedule: [{ time: "10:30", item: "发送照片/视频" }]
+  });
+  assert.deepEqual(activity.highlights, ["适合短片记录", "精彩录像存档"]);
+  assert.deepEqual(activity.schedule, [{ time: "10:30", item: "发送照片和录像" }]);
+  const item = {
+    id: "case_01", title: "美拍活动短视频素材", category: "活动照片和视频",
+    description: "短视频素材", media: [{ type: "video", title: "作者甲｜视频号ID abc", url: "https://example.test/视频.mp4" }]
+  };
+  const card = cardView(item, "cases");
+  assert.equal(card.title, "美拍活动短片素材");
+  assert.equal(card.category, "活动照片和录像");
+  assert.equal(card.intro, "短片素材");
+  for (const q of ["短视频", "短片"]) assert.equal(filterCatalogCards([card], q).length, 1);
+  assert.equal(sharePayload(item, "cases").title, card.title + "｜精彩案例");
+  const original = JSON.stringify(item);
+  const page = pageAt("../pages/catalog/index.js");
+  page.id = item.id;
+  page.type = "cases";
+  page.guestMode = true;
+  let nav;
+  global.wx = { setNavigationBarTitle({title}) { nav = title; }, request(r) { r.success({statusCode:200,data:{case:item}}); } };
+  await page.load();
+  assert.equal(nav, card.title);
+  assert.equal(page.data.item.title, card.title);
+  assert.equal(page.data.shownMedia[0].title, "作者甲｜微信 Channels ID abc");
+  assert.equal(page.data.shownMedia[0].url, item.media[0].url);
+  assert.equal(page.data.mediaTabs[0].key, "video");
+  assert.equal(page.data.mediaTabs[0].label, "录像");
+  assert.equal(JSON.stringify(item), original);
+});

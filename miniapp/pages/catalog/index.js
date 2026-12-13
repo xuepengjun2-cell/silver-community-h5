@@ -1,12 +1,12 @@
 const { api, getSession, validateSession, isSessionCurrent } = require("../../utils/auth");
 const { mediaUrl } = require("../../utils/urls");
-const { catalogPath, catalogCover, sharePayload } = require("../../utils/catalog");
+const { catalogPath, catalogCover, catalogDetail, sharePayload } = require("../../utils/catalog");
 const { openSopPdf, saveCaseMedia, openCaseDocument } = require("../../utils/catalog-download");
 const { loginPath } = require("../../utils/navigation");
 
 const CASE_GROUPS = [
   { key: "image", label: "照片" },
-  { key: "video", label: "视频" },
+  { key: "video", label: "录像" },
   { key: "document", label: "文档" },
   { key: "link", label: "外部链接" }
 ];
@@ -18,14 +18,14 @@ function caseMedia(item) {
     index,
     url: mediaUrl(entry.url),
     poster: mediaUrl(entry.poster),
-    title: entry.title || entry.caption || `${{ image: "照片", video: "视频", document: "文档", link: "外部素材" }[entry.type] || "素材"} ${index + 1}`
+    title: entry.title || entry.caption || `${{ image: "照片", video: "录像", document: "文档", link: "外部素材" }[entry.type] || "素材"} ${index + 1}`
   })).filter(entry => entry.url && CASE_GROUPS.some(group => group.key === entry.type));
 }
 
 function activityMedia(item) {
   return [
     ...(item.images || []).map((url, index) => ({ type: "image", url: mediaUrl(url), title: `活动照片 ${index + 1}`, index })),
-    ...(item.videos || []).map((url, index) => ({ type: "video", url: mediaUrl(url), title: `参考视频 ${index + 1}`, index }))
+    ...(item.videos || []).map((url, index) => ({ type: "video", url: mediaUrl(url), title: `参考录像 ${index + 1}`, index }))
   ].filter(entry => entry.url);
 }
 
@@ -77,15 +77,16 @@ Page({
       // 续验换 token、切换账号或退出后，按当前会话重取，避免沿用旧权限或悬停加载。
       if (contextChanged()) return this.load();
       const session = this.guestMode ? null : getSession(wx);
-      const item = result.activity || result.case;
-      if (!item) throw new Error("该内容暂时无法查看。");
+      const original = result.activity || result.case;
+      if (!original) throw new Error("该内容暂时无法查看。");
+      const item = catalogDetail(original);
       wx.setNavigationBarTitle({ title: item.title || "活动详情" });
       const media = this.type === "cases" ? caseMedia(item) : activityMedia(item);
       const tabs = CASE_GROUPS.map(group => ({ ...group, count: media.filter(entry => entry.type === group.key).length }))
         .filter(group => group.count > 0);
       const activeTab = tabs[0] && tabs[0].key || "";
       const cover = catalogCover(item, this.type);
-      this.rawItem = item;
+      this.rawItem = original;
       this.allMedia = media;
       this.setData({
         loading: false, type: this.type, item, cover, media,

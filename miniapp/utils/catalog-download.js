@@ -76,7 +76,7 @@ async function saveCaseMedia(wxApi, caseId, media, onProgress) {
   const result = await api(wxApi, `/public/cases/${encodeURIComponent(caseId)}/download?i=${media.index}&format=json`, { token });
   const url = mediaUrl(result.url);
   if (!url || url !== media.url) throw new Error("素材已更新，请刷新案例后重试。");
-  if (media.type === "video" && !/\.mp4(?:\?|$)/i.test(url)) throw new Error("该视频还没有可保存的 MP4 版本，请联系主办方。");
+  if (media.type === "video" && !/\.mp4(?:\?|$)/i.test(url)) throw new Error("这段录像还没有可保存的 MP4 版本，请联系主办方。");
   if (media.type === "image" && !/\.(?:jpe?g|png)(?:\?|$)/i.test(url)) throw new Error("这张图片暂不支持保存到相册。");
   await saveDownloadedMedia(wxApi, media.type, url, onProgress);
 }

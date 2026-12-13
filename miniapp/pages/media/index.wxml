@@ -6,7 +6,7 @@
     <button class="button button-secondary back-error" bindtap="onBack">返回活动相册</button>
   </view>
   <block wx:else>
-    <view class="eyebrow">{{media.type === 'video' ? '活动视频' : '活动照片'}} · {{index + 1}} / {{count}}</view>
+    <view class="eyebrow">{{media.type === 'video' ? '活动录像' : '活动照片'}} · {{index + 1}} / {{count}}</view>
     <view class="title media-title">{{name}}</view>
     <view class="stage">
       <video wx:if="{{media.type === 'video'}}" id="albumVideo" class="stage-video" src="{{media.url}}" poster="{{poster}}" controls="true" show-fullscreen-btn="true" object-fit="contain" bindplay="onVideoPlay"/>

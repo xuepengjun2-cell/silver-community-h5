@@ -10,14 +10,14 @@ function downloadFile(wxApi, url, onProgress) {
       timeout: transferTimeoutMs,
       success(result) {
         if (result.statusCode !== 200 || !result.tempFilePath) {
-          return reject(new Error("视频或照片下载未完成，请稍后重试。"));
+          return reject(new Error("文件下载未完成，请稍后重试。"));
         }
         resolve(result.tempFilePath);
       },
       fail(error) {
         const detail = String(error && error.errMsg || "");
         reject(new Error(/exceed|limit|200\s*mb|too large/i.test(detail)
-          ? "视频超过微信单次下载限制，请主办方上传小于 200 MB 的 MP4 版本。"
+          ? "录像超过微信单次下载限制，请主办方上传小于 200 MB 的 MP4 版本。"
           : isTimeout(error)
             ? "网络较慢，下载超时。请连接 Wi-Fi 后重试。"
             : "下载失败，请检查网络或稍后重试。"));
