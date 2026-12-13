@@ -1,40 +1,42 @@
 <view wx:if="{{!loginPage}}" class="page"><view class="state">正在打开活动内容…</view></view>
 <view wx:else class="page entry-page">
   <view class="eyebrow">开开华彩 · 活动工作台</view>
-  <view class="title">主办方登录</view>
-  <view class="muted entry-lead">登录后可管理自己的活动相册、上传和分享。资料下载需总部关联审核并开通权限。</view>
-  <view class="muted entry-remember">有效登录状态复核通过后，将自动进入，无需重复选择。</view>
+  <view class="title">{{showApply ? '首次开通' : authMode === 'bind' ? '绑定原账号' : '主办方登录'}}</view>
+  <view wx:if="{{showApply}}" class="muted entry-lead">填一次资料即可开通。已有账号请先绑定。</view>
+  <view wx:elif="{{authMode === 'bind'}}" class="muted entry-lead">验证原账号后，原来的相册和权限都会保留。</view>
+  <view wx:else class="muted entry-lead">首次填三项资料，以后用微信登录。</view>
   <view wx:if="{{loading}}" class="state">正在检查登录状态…</view>
   <block wx:else>
     <view class="card entry-card">
-      <button wx:if="{{wechatLoginAvailable}}" class="button button-primary entry-wechat" loading="{{busy}}" disabled="{{busy}}" bindtap="onWechatRetry">微信登录</button>
-      <view wx:else class="entry-state">微信登录暂不可用，请稍后重试或使用其他登录方式。</view>
-      <view wx:if="{{wechatStatus === 'pending'}}" class="entry-state">原微信申请待总部核实，请联系总部处理。已有账号可绑定原账号，无需重复申请。</view>
-      <view wx:if="{{wechatStatus === 'rejected' || wechatStatus === 'revoked' || wechatStatus === 'disabled'}}" class="entry-state">此微信身份暂不能进入工作台，请联系总部核实。</view>
-      <view wx:if="{{wechatStatus === 'password-required'}}" class="entry-state">总部管理员请展开其他登录方式，使用账号密码登录。</view>
-      <view wx:if="{{wechatFingerprint}}" class="entry-state">微信核对码：{{wechatFingerprint}}，仅供总部分辨申请，不代表已完成身份或关联核实。</view>
-      <view wx:if="{{wechatStatus === 'unavailable' && wechatMessage}}" class="entry-state">{{wechatMessage}}</view>
+      <block wx:if="{{!showApply && authMode !== 'bind'}}">
+        <button wx:if="{{wechatLoginAvailable}}" class="button button-primary entry-wechat" loading="{{busy}}" disabled="{{busy}}" bindtap="onWechatRetry">微信登录</button>
+        <view wx:else class="entry-state">微信登录暂不可用，请稍后重试或使用账号密码登录。</view>
+        <view wx:if="{{wechatStatus === 'pending'}}" class="entry-state">原申请待总部核实。已有账号可绑定，无需重复申请。</view>
+        <view wx:if="{{wechatStatus === 'rejected' || wechatStatus === 'revoked' || wechatStatus === 'disabled'}}" class="entry-state">此微信暂不能进入工作台，请联系总部核实。</view>
+        <view wx:if="{{wechatStatus === 'password-required'}}" class="entry-state">总部管理员请使用账号密码登录。</view>
+        <view wx:if="{{wechatFingerprint}}" class="entry-state">联系总部时可提供微信核对码 {{wechatFingerprint}}</view>
+        <view wx:if="{{wechatStatus === 'unavailable' && wechatMessage}}" class="entry-state">{{wechatMessage}}</view>
+      </block>
+      <button wx:if="{{authMode !== 'bind' && (wechatStatus === 'unbound' || wechatStatus === 'pending')}}" class="button button-secondary" disabled="{{busy}}" bindtap="onBindOpen">已有账号？绑定并保留原相册</button>
       <view wx:if="{{showApply}}" class="entry-apply">
-        <view class="entry-card-title">开通普通账户</view>
-        <view class="muted">填写资料即可进入，管理自己的相册。总部后续核实俱乐部关联，完成后按权限开放资料下载。</view>
-        <view class="entry-label">姓名</view><input class="entry-field" data-field="applicantName" value="{{applicantName}}" bindinput="onApplicantField" maxlength="60"/>
-        <view class="entry-label">联系方式</view><input class="entry-field" data-field="applicantContact" value="{{applicantContact}}" bindinput="onApplicantField" maxlength="80"/>
-        <view class="entry-label">俱乐部／社群名称</view><input class="entry-field" data-field="applicantOrganization" value="{{applicantOrganization}}" bindinput="onApplicantField" maxlength="120"/>
-        <view class="entry-label">城市（选填）</view><input class="entry-field" data-field="applicantCity" value="{{applicantCity}}" bindinput="onApplicantField" maxlength="80"/>
-        <view class="muted entry-privacy">姓名、联系方式和俱乐部资料用于开通账户与总部关联核实，不作为公开相册内容。微信登录不代表手机号或实名已核验。</view>
-        <checkbox-group bindchange="onApplicantAgree" class="entry-consent"><label><checkbox value="agree" checked="{{applicantAgreed}}"/>我已阅读隐私保护指引，同意将上述资料用于账户开通和总部关联核实</label></checkbox-group>
-        <button class="entry-privacy-link" bindtap="onPrivacy">查看用户隐私保护指引</button>
+        <view class="entry-label">姓名</view>
+        <input class="entry-field" data-field="applicantName" value="{{applicantName}}" placeholder="请输入姓名" bindinput="onApplicantField" maxlength="60"/>
+        <view class="entry-label">联系方式</view>
+        <input class="entry-field" data-field="applicantContact" value="{{applicantContact}}" placeholder="手机号或微信号" bindinput="onApplicantField" maxlength="80"/>
+        <view class="entry-label">俱乐部／社群名称</view>
+        <input class="entry-field" data-field="applicantOrganization" value="{{applicantOrganization}}" placeholder="例如 春风摄影俱乐部" bindinput="onApplicantField" maxlength="120"/>
+        <view class="muted entry-privacy">资料用于开通和总部核实。开通后可管理自己的相册，下载活动资料需总部审核授权。</view>
+        <button class="entry-privacy-link" bindtap="onPrivacy">查看《用户隐私保护指引》</button>
+        <checkbox-group bindchange="onApplicantAgree" class="entry-consent"><label><checkbox value="agree" color="#ba512e" checked="{{applicantAgreed}}"/>我已阅读并同意上述指引</label></checkbox-group>
         <view wx:if="{{error}}" class="entry-error">{{error}}</view>
         <button class="button button-primary entry-open" loading="{{busy}}" disabled="{{busy}}" bindtap="onApply">开通并进入</button>
         <button class="entry-text-button" bindtap="onApplyClose">取消开通</button>
       </view>
-      <button wx:if="{{wechatStatus === 'unbound' || wechatStatus === 'pending'}}" class="entry-text-button" disabled="{{busy}}" bindtap="onBindOpen">已有账号？绑定原账号</button>
-      <button class="entry-text-button" disabled="{{busy}}" bindtap="onOtherLogin">{{showOtherLogin ? '收起其他登录方式' : '其他登录方式'}}</button>
+      <button wx:if="{{!showApply && authMode !== 'bind'}}" class="entry-text-button" disabled="{{busy}}" bindtap="onOtherLogin">{{showOtherLogin ? '收起账号密码登录' : '用账号密码登录'}}</button>
       <view wx:if="{{showOtherLogin}}" class="entry-password">
-        <view class="entry-card-title">{{authMode === 'bind' ? '绑定原账号' : '账号密码登录'}}</view>
-        <view class="muted">{{authMode === 'bind' ? '验证原账号后绑定微信，保留原用户标识、权限与相册。总部管理员请使用密码登录。' : '使用原平台账号和密码；总部管理员也在此登录。密码登录不会自动绑定微信。'}}</view>
+        <view class="muted">{{authMode === 'bind' ? '输入原平台账号和密码，确认后即可用微信登录。' : '总部管理员和已有账号可在这里登录。仅登录，不绑定微信。'}}</view>
         <view class="entry-label">平台账号</view><input class="entry-field" value="{{username}}" bindinput="onUser" placeholder="请输入本平台账号" maxlength="80"/>
-        <view class="entry-label">平台密码</view><input class="entry-field" value="{{password}}" bindinput="onPassword" placeholder="平台密码，不是微信密码" password="true"/>
+        <view class="entry-label">平台密码</view><input class="entry-field" value="{{password}}" bindinput="onPassword" placeholder="请填写平台密码" password="true"/>
         <view wx:if="{{error && !showApply}}" class="entry-error">{{error}}</view>
         <button class="button button-primary entry-open" loading="{{busy}}" disabled="{{busy}}" bindtap="onSubmit">{{authMode === 'bind' ? '确认绑定并进入' : '账号密码登录'}}</button>
         <button wx:if="{{authMode === 'bind'}}" class="entry-text-button" bindtap="onCancelWechat">取消绑定，返回密码登录</button>
@@ -44,5 +46,5 @@
     </view>
     <button class="entry-secondary entry-guest" bindtap="onGuest">继续浏览公开活动与案例</button>
   </block>
-  <view class="notice entry-notice">分享相册可直接打开；符合交付格式的照片和视频可免登录保存。</view>
+  <view wx:if="{{!showApply && authMode !== 'bind'}}" class="notice entry-notice">看照片和视频，直接打开主办方分享的相册即可，无需注册。</view>
 </view>

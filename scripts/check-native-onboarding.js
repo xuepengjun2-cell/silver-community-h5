@@ -13,6 +13,7 @@ const allowed = new Set([
   'miniapp/config.js', 'miniapp/project.config.json',
   'miniapp/pages/entry/index.js', 'miniapp/pages/entry/index.wxml', 'miniapp/pages/entry/index.wxss',
   'miniapp/utils/auth.js', 'miniapp/pages/workbench/index.js', 'miniapp/pages/workbench/index.wxml',
+  'miniapp/pages/workbench/index.wxss',
   'miniapp/pages/catalog/index.js', 'miniapp/pages/catalog/index.wxml',
   'miniapp/test/entry-workbench.test.js', 'miniapp/test/public-entry.test.js', 'miniapp/test/onboarding.test.js',
   '.github/native-onboarding-baseline.json', '.github/workflows/native-onboarding.yml', 'scripts/check-native-onboarding.js'
@@ -23,6 +24,10 @@ const changed = [...new Set([
 ].filter(Boolean))];
 const unexpected = changed.filter(file => !allowed.has(file));
 if (unexpected.length) throw new Error(`Unexpected changes outside native candidate allowlist: ${unexpected.join(', ')}`);
+// Pin the reviewed header and sign-out layout, without allowing future style drift.
+if (sha256(read('miniapp/pages/workbench/index.wxss')) !== 'c7f97a7de763f4bc021e4f7d6976cc7296d7abcdb325bd9728f77a61e9118097') {
+  throw new Error('Unexpected change to the workbench stylesheet');
+}
 let unchanged = 0;
 for (const row of baseline.files) {
   const actual = sha256(read(row.path));

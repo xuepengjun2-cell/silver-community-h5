@@ -1,9 +1,13 @@
 <view class="page workbench">
-  <view class="eyebrow">开开华彩 · {{guest ? '公开内容浏览' : '主办方工作台'}}</view>
+  <view class="workbench-heading">
+    <view class="eyebrow">开开华彩 · {{guest ? '公开内容浏览' : '主办方工作台'}}</view>
+    <button wx:if="{{!guest}}" class="logout" bindtap="onLogout">退出登录</button>
+  </view>
   <view class="title">{{guest ? '活动库与精彩案例' : '你好，' + (user.name || user.username || '主办方')}}</view>
-  <view class="muted subtitle">{{guest ? '可浏览公开介绍；活动方案和案例素材下载需登录并具有相应权限。' : (canCreateProjects ? '主办方账号' : '资料查看账号') + ' · 按现有账号权限展示'}}</view>
-  <button wx:if="{{guest}}" class="button button-secondary guest-account" bindtap="onLogin">主办方登录 / 申请账号</button>
-  <view wx:if="{{!guest && associationMessage}}" class="notice">{{associationMessage}}</view>
+  <view class="muted subtitle">{{guest ? '公开内容可直接浏览，下载资料需登录并获得授权。' : (canCreateProjects ? '主办方账号' : '资料查看账号')}}</view>
+  <button wx:if="{{guest}}" class="button button-secondary guest-account" bindtap="onLogin">主办方登录或开通账号</button>
+  <view wx:if="{{!guest && user.associationStatus === 'approved'}}" class="association-ok">总部已关联{{user.associatedOrganization ? ' · ' + user.associatedOrganization : ''}}</view>
+  <view wx:elif="{{!guest && associationMessage}}" class="notice">{{associationMessage}}</view>
   <view class="tabs">
     <view wx:if="{{!guest}}" data-tab="projects" bindtap="onTab" class="tab {{tab === 'projects' ? 'active' : ''}}">活动相册</view>
     <view data-tab="activities" bindtap="onTab" class="tab {{tab === 'activities' ? 'active' : ''}}">活动库</view>
@@ -64,5 +68,4 @@
       </view>
     </block>
   </block>
-  <button wx:if="{{!guest}}" class="logout" bindtap="onLogout">退出登录</button>
 </view>
