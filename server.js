@@ -13,7 +13,7 @@ const videoSpace = createVideoSpaceReservations();
 const { createPhotoViews, photoResourcesAvailable } = require("./server/photo-views");
 const { resolveOrProvisionActivityHubUser, verifyActivityHubSsoToken } = require("./server/activity-hub-sso");
 const { exchangeWechatCode, identityError, identityFingerprint, validateApplication } = require("./server/wechat-identity");
-const { activitySopPdf } = require("./server/sop-pdf");
+const { activitySopPdf, formatActivitySopHtml } = require("./server/sop-pdf");
 
 const PORT = Number(process.env.PORT || 5174);
 const ROOT = __dirname;
@@ -2182,10 +2182,21 @@ function normalizeActivity(input, existing = {}) {
   const downloadEnabled = input.downloadEnabled === undefined
     ? existing.downloadEnabled !== false
     : Boolean(input.downloadEnabled);
+  const featured = input.featured === undefined
+    ? Boolean(existing.featured)
+    : Boolean(input.featured);
+  const sortRaw = input.sortOrder !== undefined && input.sortOrder !== "" ? input.sortOrder : existing.sortOrder;
+  const sortOrder = Number.isFinite(Number(sortRaw)) ? Number(sortRaw) : 9999;
+  const methodology = input.methodology === undefined
+    ? String(existing.methodology || "").trim()
+    : String(input.methodology || "").trim();
 
   return {
     ...existing,
     status,
+    featured,
+    sortOrder,
+    methodology,
     title: String(input.title || existing.title || "").trim(),
     city: String(input.city || existing.city || "").trim(),
     region: String(input.region || existing.region || input.city || existing.city || "").trim(),
@@ -2679,149 +2690,17 @@ function formatActivitySop(activity) {
   ].join("\n");
 }
 
-function sopHtmlEsc(value) {
-  return String(value == null ? "" : value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+function activitySortOrder(item) {
+  const n = Number(item && item.sortOrder);
+  return Number.isFinite(n) ? n : 9999;
 }
 
-function sopTextHtml(value) {
-  const text = String(value == null || value === "" ? "待补充" : value);
-  return sopHtmlEsc(text).replace(/\n/g, "<br>");
-}
-
-function formatActivitySopHtml(activity) {
-  const plan = activity.plan || {};
-  const list = values => {
-    const arr = Array.isArray(values) ? values.filter(Boolean) : [];
-    if (!arr.length) return `<div class="empty">待补充</div>`;
-    return `<ul>${arr.map(value => `<li>${sopHtmlEsc(value)}</li>`).join("")}</ul>`;
-  };
-  const infoItems = [
-    ["活动大类", activity.category || "未填写"],
-    ["细分类型", activity.activityType || "未填写"],
-    ["城市/地区", `${activity.city || "未填写"} / ${activity.region || activity.city || "未填写"}`],
-    ["参考价格", activity.price || "未填写"],
-    ["人数规模", activity.capacity || "未填写"],
-    ["活动时长", activity.duration || "未填写"],
-    ["推荐地点", activity.location || "未填写"]
-  ];
-  const schedule = Array.isArray(activity.schedule) ? activity.schedule.filter(row => row && (row.time || row.item)) : [];
-  const scheduleHtml = schedule.length
-    ? schedule.map((row, index) => `
-      <div class="timeline-item">
-        <div class="timeline-time">${sopHtmlEsc(row.time || `节点${index + 1}`)}</div>
-        <div class="timeline-copy">${sopHtmlEsc(row.item || "待补充")}</div>
-      </div>`).join("")
-    : `<div class="empty">待补充</div>`;
-  const planCards = [
-    ["活动定位", "01", plan.target],
-    ["所需物料", "02", plan.materials],
-    ["人员分工", "03", plan.staffing],
-    ["话术与转化承接", "04", plan.conversion],
-    ["注意事项与风险预案", "05", plan.risk]
-  ].map(([title, no, content]) => `
-    <section class="plan-card">
-      <div class="card-head"><span>${no}</span><h2>${title}</h2></div>
-      <div class="card-body">${sopTextHtml(content)}</div>
-    </section>`).join("");
-  const counts = [
-    ["图片", (activity.images || []).length],
-    ["视频", (activity.videos || []).length],
-    ["参考链接", (activity.references || []).length]
-  ];
-  return `<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${sopHtmlEsc(activity.title || "活动SOP")} - 可视化SOP</title>
-  <style>
-    :root{--ink:#231f1b;--body:#514941;--muted:#8a8178;--line:#eadfd4;--paper:#fffaf4;--card:#fff;--accent:#c6532a;--accent2:#246b61;--gold:#b48a38}
-    *{box-sizing:border-box}
-    body{margin:0;background:#f6f1ea;color:var(--body);font-family:"PingFang SC","Microsoft YaHei",Arial,sans-serif;line-height:1.72}
-    .page{width:min(1120px,calc(100% - 40px));margin:0 auto;padding:30px 0 44px}
-    .hero{background:linear-gradient(135deg,#2b241f 0%,#5d3425 54%,#b55a32 100%);color:#fff;border-radius:18px;padding:30px;position:relative;overflow:hidden}
-    .hero:after{content:"";position:absolute;right:-80px;top:-120px;width:300px;height:300px;border:1px solid rgba(255,255,255,.22);border-radius:999px}
-    .brand{font-size:13px;letter-spacing:.08em;opacity:.78;margin-bottom:14px}
-    h1{position:relative;margin:0;font-size:32px;line-height:1.25;color:#fff}
-    .subtitle{position:relative;margin:12px 0 0;font-size:15px;opacity:.88;max-width:760px}
-    .info-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0;position:relative}
-    .info{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:12px 14px}
-    .info label{display:block;font-size:12px;opacity:.72;margin-bottom:3px}.info strong{display:block;font-size:15px;color:#fff}
-    .section{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
-    .section-title{display:flex;align-items:center;gap:10px;margin:0 0 14px;color:var(--ink);font-size:20px}
-    .section-title span{width:8px;height:22px;border-radius:99px;background:var(--accent)}
-    ul{margin:0;padding-left:22px}.empty{color:var(--muted)}
-    .three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-    .stage{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--paper)}
-    .stage b{display:block;color:var(--accent);margin-bottom:8px}
-    .timeline{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-    .timeline-item{border:1px solid var(--line);border-radius:14px;padding:14px;background:#fff}
-    .timeline-time{font-weight:800;color:var(--accent);font-size:15px;margin-bottom:6px}
-    .timeline-copy{font-size:14px;color:var(--body)}
-    .plan-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-    .plan-card{margin:0;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
-    .plan-card:last-child{grid-column:1/-1}
-    .card-head{display:flex;align-items:center;gap:12px;background:var(--paper);border-bottom:1px solid var(--line);padding:14px 16px}
-    .card-head span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;font-size:13px}
-    .card-head h2{margin:0;color:var(--ink);font-size:18px}.card-body{padding:16px;font-size:14px;white-space:normal}
-    .media-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.media{padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--paper)}
-    .media strong{display:block;font-size:24px;color:var(--accent);line-height:1}.media span{font-size:13px;color:var(--muted)}
-    .checklist{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.check{padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-radius:12px}
-    .footer{margin-top:18px;text-align:center;color:var(--muted);font-size:12px}
-    @media (max-width:860px){.page{width:min(100% - 24px,1120px)}.hero{padding:22px}h1{font-size:26px}.info-grid,.timeline,.plan-grid,.three,.media-grid,.checklist{grid-template-columns:1fr}}
-    @media print{body{background:#fff}.page{width:100%;padding:0}.hero,.section{break-inside:avoid;border-radius:0}.footer{display:none}}
-  </style>
-</head>
-<body>
-  <main class="page">
-    <header class="hero">
-      <div class="brand">开开华彩 · 活动执行 SOP</div>
-      <h1>${sopHtmlEsc(activity.title || "活动SOP")}</h1>
-      <p class="subtitle">${sopHtmlEsc(activity.intro || "围绕活动前沟通、活动中执行、活动后转化复盘，形成可直接交给主理人落地的执行包。")}</p>
-      <div class="info-grid">${infoItems.map(([label, value]) => `<div class="info"><label>${label}</label><strong>${sopHtmlEsc(value)}</strong></div>`).join("")}</div>
-    </header>
-    <section class="section">
-      <h2 class="section-title"><span></span>活动亮点</h2>
-      ${list(activity.highlights)}
-    </section>
-    <section class="section">
-      <h2 class="section-title"><span></span>执行三阶段</h2>
-      <div class="three">
-        <div class="stage"><b>活动前</b>完成报名确认、客群标签、物料准备、场地动线、工作人员分工和活动提醒。</div>
-        <div class="stage"><b>活动中</b>按时间轴控场，持续捕捉高光内容，重点照顾新客体验和可转化意向。</div>
-        <div class="stage"><b>活动后</b>24小时内完成作品发布、私聊回访、群内互动、意向分层和下一步邀约。</div>
-      </div>
-    </section>
-    <section class="section">
-      <h2 class="section-title"><span></span>当日活动时间轴</h2>
-      <div class="timeline">${scheduleHtml}</div>
-    </section>
-    <section class="section">
-      <h2 class="section-title"><span></span>标准化执行包</h2>
-      <div class="plan-grid">${planCards}</div>
-    </section>
-    <section class="section">
-      <h2 class="section-title"><span></span>素材沉淀</h2>
-      <div class="media-grid">${counts.map(([label, count]) => `<div class="media"><strong>${count}</strong><span>${label}素材</span></div>`).join("")}</div>
-    </section>
-    <section class="section">
-      <h2 class="section-title"><span></span>交付核查清单</h2>
-      <div class="checklist">
-        <div class="check">活动前一天确认场地、人数、老师、摄影与应急物料。</div>
-        <div class="check">签到后先破冰分组，避免用户到场后无序等待。</div>
-        <div class="check">现场沉淀照片、短视频、用户反馈和意向标签。</div>
-        <div class="check">活动结束24小时内完成群内发布、私聊反馈和下一步邀约。</div>
-      </div>
-    </section>
-    <div class="footer">开开华彩 · 活动 SOP 学习平台 · 可直接打印或另存为 PDF</div>
-  </main>
-</body>
-</html>`;
+function compareActivities(a, b) {
+  const featuredDiff = Number(Boolean(b && b.featured)) - Number(Boolean(a && a.featured));
+  if (featuredDiff !== 0) return featuredDiff;
+  const orderDiff = activitySortOrder(a) - activitySortOrder(b);
+  if (orderDiff !== 0) return orderDiff;
+  return String(b?.updatedAt || "").localeCompare(String(a?.updatedAt || ""));
 }
 
 // ---- DeepSeek 智能解析活动文案 ----
@@ -3678,7 +3557,7 @@ async function handleApi(req, res, pathname) {
       .filter(x => !city || x.city === city)
       .filter(x => !category || x.category === category)
       .filter(x => !q || [x.title, x.city, x.region, x.category, x.activityType, x.intro, ...(x.tags || [])].join(" ").toLowerCase().includes(q))
-      .sort((a, b) => (a.sortOrder || 9999) - (b.sortOrder || 9999) || String(b.updatedAt).localeCompare(String(a.updatedAt)));
+      .sort(compareActivities);
     sendJson(res, 200, {
       activities: activities.map(a => redactPlanForGuest(req, a)),
       cities: [...new Set(db.activities.filter(x => x.status === "published").map(x => x.city).filter(Boolean))],
@@ -5045,7 +4924,7 @@ async function handleApi(req, res, pathname) {
     if (!user) return;
     const db = readDb();
     sendJson(res, 200, {
-      activities: db.activities.sort((a, b) => (a.sortOrder || 9999) - (b.sortOrder || 9999) || String(b.updatedAt).localeCompare(String(a.updatedAt)))
+      activities: db.activities.sort(compareActivities)
     });
     return;
   }
