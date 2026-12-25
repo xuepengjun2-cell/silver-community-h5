@@ -36,6 +36,7 @@ const state = {
   auditPagination: { page: 1, pageSize: 30, total: 0, totalPages: 1 },
   auditFilters: { q: "", action: "", resourceType: "", userId: "", from: "", to: "" },
   auditView: "summary",
+  adminOnlyFeatured: false,
   sessionToken: localStorage.getItem(AUTH_TOKEN_KEY) || ""
 };
 
@@ -545,6 +546,9 @@ function loadDraftToActivity(a) {
       risk: d.risk ?? a.plan?.risk,
     },
     reviewNote: d.reviewNote ?? a.reviewNote,
+    featured: d.featured !== undefined ? d.featured === "on" : a.featured === true,
+    sortOrder: d.sortOrder !== undefined && d.sortOrder !== "" ? Number(d.sortOrder) : a.sortOrder,
+    methodology: d.methodology ?? a.methodology,
     downloadEnabled: d.downloadEnabled ? d.downloadEnabled === "on" : a.downloadEnabled,
   };
 }
@@ -595,6 +599,7 @@ function renderActivities() {
 
   const published = state.activities.filter(x => x.status === "published").length;
   const pending = state.activities.filter(x => x.status === "pending").length;
+  const listActivities = state.adminOnlyFeatured ? state.activities.filter(x => x.featured === true) : state.activities;
 
   const canEdit = state.user.role !== "viewer";
   const dis = canEdit ? "" : "disabled";
@@ -624,28 +629,43 @@ function renderActivities() {
         <div class="panel">
           <div class="panel-header">
             <h2>活动列表</h2>
-            <span style="font-size:12px;color:var(--muted)">共 ${state.activities.length} 个</span>
+            <div style="display:flex;align-items:center;gap:8px">
+              <label class="admin-featured-filter"><input type="checkbox" id="adminOnlyFeaturedToggle" ${state.adminOnlyFeatured ? "checked" : ""}> 仅看精选</label>
+              <span style="font-size:12px;color:var(--muted)">共 ${listActivities.length} 个</span>
+            </div>
           </div>
           <div style="padding:12px 12px 24px;height:calc(100vh - 300px);overflow-y:auto" class="act-scroll">
             <div class="activity-list">
-              ${state.activities.map(act => `
+              ${listActivities.map(act => {
+                const hasImg = Boolean(act.cover || (Array.isArray(act.images) && act.images.length));
+                const hasVid = Boolean(Array.isArray(act.videos) && act.videos.length);
+                const hasSch = Boolean(Array.isArray(act.schedule) && act.schedule.length);
+                const hasMeth = Boolean(act.methodology || act.plan?.target);
+                return `
                 <div class="activity-row ${act.id === state.editingId ? "editing" : ""}" data-edit="${esc(act.id)}">
                   <img src="${esc(imageUrl(act.cover))}" alt="">
                   <div class="activity-row-info">
-                    <h3>${esc(act.title)}</h3>
+                    <h3>${act.featured ? `<span class="admin-featured-pill">精选</span>` : ""}${esc(act.title)}</h3>
                     <div class="activity-row-meta">
                       <span>${esc(act.city || "同城")}</span>
                       <span>·</span>
                       ${statusTagHtml(act.status)}
                     </div>
                     <div style="font-size:11px;color:var(--hint);margin-top:2px">${esc(act.price || "价格待定")}</div>
+                    <div class="completeness-badges">
+                      <span class="comp-badge ${hasImg ? "ok" : ""}">图</span>
+                      <span class="comp-badge ${hasVid ? "ok" : ""}">视</span>
+                      <span class="comp-badge ${hasSch ? "ok" : ""}">程</span>
+                      <span class="comp-badge ${hasMeth ? "ok" : ""}">方</span>
+                    </div>
                     <div class="audit-counts"><span>查看 ${Number(act.viewCount || 0)}</span><span>下载 ${Number(act.downloadCount || 0)}</span></div>
                   </div>
                   <div class="activity-row-actions">
                     <a class="btn secondary small" href="${activityHref(act.id)}" target="_blank">预览</a>
                     ${canEdit ? `<button class="btn danger small" data-delete="${esc(act.id)}">删除</button>` : ""}
                   </div>
-                </div>`).join("") || `<div style="text-align:center;padding:32px;color:var(--muted);font-size:13px">暂无活动，点击新建</div>`}
+                </div>`;
+              }).join("") || `<div style="text-align:center;padding:32px;color:var(--muted);font-size:13px">${state.adminOnlyFeatured ? "暂无精选活动" : "暂无活动，点击新建"}</div>`}
             </div>
           </div>
         </div>
@@ -708,6 +728,18 @@ function renderActivities() {
                 <div class="field">
                   <label>细分活动类型</label>
                   <input class="input" name="activityType" value="${esc(a.activityType)}" placeholder="例如：KTV欢唱、掼蛋、旗袍走秀" ${dis}>
+                </div>
+              </div>
+              <div class="row">
+                <div class="field">
+                  <label>排序权重 (sortOrder)</label>
+                  <input class="input" type="number" name="sortOrder" value="${a.sortOrder ?? ""}" placeholder="数字越小越靠前，如 10" ${dis}>
+                </div>
+                <div class="field" style="display:flex;align-items:flex-end;padding-bottom:8px">
+                  <label class="checkline" style="margin:0">
+                    <input type="checkbox" name="featured" ${a.featured === true ? "checked" : ""} ${dis}>
+                    <span>⭐ 精选推荐 (featured)</span>
+                  </label>
                 </div>
               </div>
               <div class="form-section-title">活动基础信息</div>
@@ -773,6 +805,10 @@ function renderActivities() {
             <!-- Step 3: 执行方案 SOP -->
             <div class="form-pane ${state.formStep==="sop"?"active":""}" id="pane-sop">
               <div class="form-section-title">活动执行包</div>
+              <div class="field">
+                <label>💡 主理人思考与方法论 (methodology)</label>
+                <textarea class="textarea short" name="methodology" placeholder="提炼为什么这样设计、核心控制点与成败关键，便于主理人快速掌握" ${dis}>${esc(a.methodology)}</textarea>
+              </div>
               <div class="row">
                 <div class="field">
                   <label>🎯 活动定位与转化目标</label>
@@ -925,6 +961,11 @@ async function uploadImageFile(file, endpoint = "/api/admin/upload-image") {
 const STEPS = ["basic","content","sop","media"];
 
 function bindActivityEvents() {
+  document.querySelector("#adminOnlyFeaturedToggle")?.addEventListener("change", e => {
+    saveFormToState();
+    state.adminOnlyFeatured = e.currentTarget.checked;
+    renderActivities();
+  });
   // 新建
   document.querySelector("#newActivityBtn")?.addEventListener("click", () => {
     state.editingId = null; state.formStep = "basic"; state.draft = null; clearFlash(); renderActivities();
@@ -1038,6 +1079,9 @@ function bindActivityEvents() {
       staffing:  f.get("staffing"),
       conversion:f.get("conversion"),
       risk:      f.get("risk"),
+      featured:  f.get("featured") === "on",
+      sortOrder: f.get("sortOrder") !== null && String(f.get("sortOrder")).trim() !== "" ? Number(f.get("sortOrder")) : null,
+      methodology: f.get("methodology"),
       downloadEnabled: f.get("downloadEnabled") === "on",
       reviewNote: f.get("reviewNote")
     };

@@ -60,7 +60,8 @@ const state = {
   caseMediaTab: "",
   selectedCaseMediaIndex: null,
   favorites: new Set(JSON.parse(localStorage.getItem("kk_favs") || "[]")),
-  filters: { q: "", city: "", category: "" }
+  filters: { q: "", city: "", category: "", quickFilter: "all" },
+  pendingProjectFromActivity: null
 };
 const HERO_CASE_LIMIT = 10;
 let lastAuditedCaseId = "";
@@ -706,6 +707,85 @@ function bindAuthEvents() {
 }
 
 // ---- 活动列表 ----
+function activityNumericPrice(price) {
+  const raw = String(price || "").trim();
+  if (!raw) return null;
+  if (/免费|0元/.test(raw)) return 0;
+  const match = raw.match(/(\d+(?:\.\d+)?)/);
+  return match ? Number(match[1]) : null;
+}
+
+function activityIsHalfDay(a) {
+  const dur = String(a?.duration || "");
+  if (/半[天日]/.test(dur)) return true;
+  const match = dur.match(/(\d+(?:\.\d+)?)\s*(?:小时|h|hr)/i);
+  return match ? Number(match[1]) <= 4 : false;
+}
+
+function filterQuickActivities(list) {
+  const mode = state.filters.quickFilter || "all";
+  if (mode === "featured") return list.filter(a => a.featured === true);
+  if (mode === "budget99") return list.filter(a => { const p = activityNumericPrice(a.price); return p !== null && p <= 99; });
+  if (mode === "halfday") return list.filter(activityIsHalfDay);
+  return list;
+}
+
+function buildRecruitmentCopy(a) {
+  const highlights = (a.highlights || []).slice(0, 4).map(h => `✅ ${h}`).join("\n");
+  const schedule = (a.schedule || []).slice(0, 5).map(s => `• ${s.time || "时间待定"} ${s.item || ""}`).join("\n");
+  return [
+    `【活动招募】${a.title || "银发社群活动"}`,
+    a.intro ? `\n${a.intro}` : "",
+    highlights ? `\n活动亮点：\n${highlights}` : "",
+    schedule ? `\n活动流程：\n${schedule}` : "",
+    `\n⏰ 时长：${a.duration || "约半日"}`,
+    `👥 人数：${a.capacity || "限额报名"}`,
+    `📍 地点：${a.location || a.city || "同城精选场地"}`,
+    `💰 费用：${a.price || "咨询主理人"}`,
+    a.contact ? `\n📩 报名方式：${a.contact}` : "\n📩 欢迎在群里接龙或私聊主理人报名！"
+  ].filter(Boolean).join("\n");
+}
+
+function buildClientQuoteCopy(a) {
+  const highlights = (a.highlights || []).map(h => `- ${h}`).join("\n");
+  const schedule = (a.schedule || []).map(s => `- ${s.time || "环节"}：${s.item || ""}`).join("\n");
+  return [
+    `【活动方案与报价概览】${a.title || ""}`,
+    a.intro ? `方案简介：${a.intro}` : "",
+    `参考报价：${a.price || "按场地与人数核算"}`,
+    `建议人数：${a.capacity || "待定"}`,
+    `活动时长：${a.duration || "待定"}`,
+    `推荐场地：${a.location || a.city || "待定"}`,
+    highlights ? `\n核心亮点：\n${highlights}` : "",
+    schedule ? `\n流程安排：\n${schedule}` : "",
+    a.plan?.materials ? `\n物料准备参考：\n${a.plan.materials}` : ""
+  ].filter(Boolean).join("\n");
+}
+
+async function copyTextWithFeedback(text, btn, doneLabel) {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    if (btn) {
+      const prev = btn.textContent;
+      btn.textContent = doneLabel;
+      setTimeout(() => { btn.textContent = prev; }, 2200);
+    }
+  } catch {
+    window.prompt("请复制以下内容：", text);
+  }
+}
+
 function activityCard(a) {
   const isFav = state.favorites.has(a.id);
   const tags = (a.tags || []).slice(0, 3).map(t => `<span class="tag-pill">${esc(t)}</span>`).join("");
@@ -714,6 +794,7 @@ function activityCard(a) {
       <div class="card-img">
         <img src="${esc(imageUrl(a.cover))}" alt="${esc(a.title)}" loading="lazy">
         <div class="card-img-badges">
+          ${a.featured ? `<span class="badge badge-featured">精选</span>` : ""}
           <span class="badge badge-city">${esc(a.city || "同城")}</span>
           <span class="badge badge-cat">${esc(a.category || "活动")}</span>
         </div>
@@ -728,7 +809,7 @@ function activityCard(a) {
         <div class="card-footer">
           <div>
             <div class="card-price">${esc(a.price || "咨询主理人")}</div>
-            <div class="card-meta">${esc(a.capacity || "")}${a.duration ? " · "+esc(a.duration) : ""}</div>
+            <div class="card-meta">👥 ${esc(a.capacity || "人数待定")} · ⏱ ${esc(a.duration || "时长待定")}</div>
           </div>
           <div class="card-footer-actions">
             <a class="card-cta" href="${activityHref(a.id)}">查看方案 →</a>
@@ -854,9 +935,10 @@ function heroCaseSlidesHtml() {
 
 function renderList() {
   state.currentActivity = null;
-  const groups = groupActivities(state.activities);
-  const quickGroups = groups;
-  const first = state.activities[0];
+  const filtered = filterQuickActivities(state.activities);
+  const groups = groupActivities(filtered);
+  const quickGroups = groupActivities(state.activities);
+  const first = filtered[0] || state.activities[0];
 
   app.className = "app-shell";
   app.innerHTML = `
@@ -928,6 +1010,14 @@ function renderList() {
         <select class="select" id="city">${opts(state.cities, state.filters.city, "全部城市")}</select>
         <select class="select" id="category">${opts(state.categories, state.filters.category, "全部大类")}</select>
       </div>
+      <div class="quick-filter-chips" role="group" aria-label="快捷筛选">
+        ${[
+          ["all", `全部方案 (${state.activities.length})`],
+          ["featured", "⭐ 精选必做"],
+          ["budget99", "💰 低预算(≤99)"],
+          ["halfday", "⏱ 半日轻活动"]
+        ].map(([key, label]) => `<button type="button" class="quick-chip ${state.filters.quickFilter === key ? "active" : ""}" data-quick-filter="${key}">${label}</button>`).join("")}
+      </div>
       <div class="category-groups">
         ${groups.length ? groups.map(catSection).join("") : `<div class="empty">暂无符合条件的活动方案</div>`}
       </div>
@@ -943,6 +1033,12 @@ function renderList() {
   });
   document.querySelector("#city").addEventListener("change", e => { state.filters.city = e.target.value; loadList(); });
   document.querySelector("#category").addEventListener("change", e => { state.filters.category = e.target.value; loadList(); });
+  document.querySelectorAll("[data-quick-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.filters.quickFilter = btn.dataset.quickFilter || "all";
+      renderList();
+    });
+  });
 
   // 收藏事件
   document.querySelectorAll("[data-fav]").forEach(btn => {
@@ -1060,7 +1156,21 @@ function tabSop(a) {
       ${planCard("注意事项与风险预案", "⚠️", plan.risk)}
     </div>`;
 
+  const methodologyText = a.methodology || (!a.planLocked && (plan.target || plan.risk)
+    ? [plan.target ? `定位要点：${plan.target}` : "", plan.risk ? `风控底线：${plan.risk}` : ""].filter(Boolean).join("\n")
+    : "");
+
   return `
+    <div class="sop-b2b-actions">
+      <button class="btn secondary" type="button" id="copyRecruitBtn">📋 一键复制群招募文案</button>
+      <button class="btn secondary" type="button" id="copyQuoteBtn">💼 复制对外报价概览</button>
+      <button class="btn" type="button" id="createAlbumFromSopBtn">📸 按此方案创建活动相册</button>
+    </div>
+    ${methodologyText ? `
+    <div class="sop-methodology-card">
+      <div class="sop-methodology-title">💡 主理人思考与方法</div>
+      <div class="sop-methodology-body">${esc(methodologyText)}</div>
+    </div>` : ""}
     <div class="sop-stages">
       <div class="sop-stage">
         <div class="sop-stage-head pre">📋 活动前</div>
@@ -1328,6 +1438,26 @@ function renderDetail(a) {
     selectedNode?.classList.add("share-target");
     selectedNode?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
+
+  // B2B 工具箱：复制招募文案、报价概览、一键建相册
+  document.querySelector("#copyRecruitBtn")?.addEventListener("click", e => {
+    copyTextWithFeedback(buildRecruitmentCopy(a), e.currentTarget, "✓ 已复制招募文案");
+  });
+  document.querySelector("#copyQuoteBtn")?.addEventListener("click", e => {
+    copyTextWithFeedback(buildClientQuoteCopy(a), e.currentTarget, "✓ 已复制报价概览");
+  });
+  document.querySelector("#createAlbumFromSopBtn")?.addEventListener("click", () => {
+    if (!state.user) return document.querySelector("[data-open-login]")?.click();
+    state.pendingProjectFromActivity = {
+      activityId: a.id,
+      title: a.title || "",
+      city: a.city && a.city !== "同城模板" ? a.city : "",
+      description: a.intro || ""
+    };
+    state.projectCreateOpen = true;
+    history.pushState(null, "", "?view=projects");
+    loadProjectsView();
+  });
 
   // 导出 SOP
   document.querySelectorAll("#downloadSopBtn").forEach(dlBtn => {
@@ -2372,6 +2502,15 @@ function renderProjectsView() {
   state.currentActivity = null;
   state.projectMetaEditOpen = false;
   const projects = state.projects || [];
+  const pendingCreate = state.pendingProjectFromActivity;
+  if (pendingCreate && state.canCreateProjects) {
+    state.projectCreateOpen = true;
+    state.pendingProjectFromActivity = null;
+  }
+  const prefillActivityId = pendingCreate?.activityId || "";
+  const prefillTitle = pendingCreate?.title || "";
+  const prefillCity = pendingCreate?.city || "";
+  const prefillDescription = pendingCreate?.description || "";
   app.className = `app-shell${isMobileProjectDownload() ? " project-mobile-mode" : ""}`;
   app.innerHTML = `${projectHeader("活动相册")}
     <section class="project-hub-head">
@@ -2383,7 +2522,7 @@ function renderProjectsView() {
         const g = projectMediaGroups(p);
         return `<article class="project-list-card"><div class="project-list-cover">${p.cover ? photoCoverHtml(p) : `<div class="project-cover-empty">▣</div>`}<span>${p.status === "published" && p.shareEnabled ? "可分享" : "未开放分享"}</span></div><div class="project-list-body"><h3>${esc(p.title)}</h3><p>${esc([p.city, p.dateLabel].filter(Boolean).join(" · ") || "未填写时间地点")}${p.ownerName ? ` · 创建者：${esc(p.ownerName)}` : ""}</p><div class="project-list-stats">${g.images.length} 图片 · ${g.videos.length} 视频 · ${p.canManage ? "可管理" : "只读"}</div><div class="project-list-actions"><button class="btn small" type="button" data-project-open="${esc(p.id)}">${p.canManage ? "管理素材" : "查看相册"}</button>${p.status === "published" && p.shareEnabled ? `<a class="btn secondary small" href="${esc(projectShareHref(p.id))}" target="_blank" rel="noreferrer">打开客户相册</a>${projectShareButton(p)}` : ""}${p.canManage ? `<button class="btn ghost small danger" type="button" data-project-delete="${esc(p.id)}">删除相册</button>` : ""}</div></div></article>`;
       }).join("")}</div>` : `<div class="project-empty-state">${state.canCreateProjects ? "创建第一场活动，把微信群里的素材迁移到平台。" : "还没有可查看的活动相册。"}</div>`}
-    </section>${state.canCreateProjects && state.projectCreateOpen ? `<div class="project-create-modal-mask" data-project-create-overlay><section class="project-create-modal" role="dialog" aria-modal="true" aria-labelledby="projectCreateTitle"><button class="project-create-close" type="button" data-close-project-create aria-label="关闭">×</button><div class="eyebrow"><span class="eyebrow-dot"></span>新建活动项目</div><h2 id="projectCreateTitle">创建活动相册</h2><p>先填写活动信息，创建后进入相册页面上传照片和视频。</p><form id="projectCreateForm" class="project-create-form"><label><span>活动名称</span><input class="input" name="title" required placeholder="例如：8月9日山西社群旗袍美拍"></label><label><span>关联 SOP</span><select class="select" name="activityId"><option value="">暂不关联</option>${(state.activities || []).map(a => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join("")}</select></label><label><span>活动日期</span><input class="input" name="dateLabel" type="date"></label><label><span>城市/地区</span><input class="input" name="city" placeholder="例如：太原"></label><label class="project-create-wide"><span>给客户看的活动说明</span><textarea class="input" name="description" rows="3" placeholder="活动回顾、感谢语或交付提示"></textarea></label><div class="project-create-modal-actions"><button class="btn secondary" type="button" data-close-project-create>取消</button><button class="btn" type="submit">创建并进入上传</button></div></form></section></div>` : ""}${loginModal()}`;
+    </section>${state.canCreateProjects && state.projectCreateOpen ? `<div class="project-create-modal-mask" data-project-create-overlay><section class="project-create-modal" role="dialog" aria-modal="true" aria-labelledby="projectCreateTitle"><button class="project-create-close" type="button" data-close-project-create aria-label="关闭">×</button><div class="eyebrow"><span class="eyebrow-dot"></span>新建活动项目</div><h2 id="projectCreateTitle">创建活动相册</h2><p>先填写活动信息，创建后进入相册页面上传照片和视频。</p><form id="projectCreateForm" class="project-create-form"><label><span>活动名称</span><input class="input" name="title" required value="${esc(prefillTitle)}" placeholder="例如：8月9日山西社群旗袍美拍"></label><label><span>关联 SOP</span><select class="select" name="activityId"><option value="">暂不关联</option>${(state.activities || []).map(a => `<option value="${esc(a.id)}" ${a.id === prefillActivityId ? "selected" : ""}>${esc(a.title)}</option>`).join("")}</select></label><label><span>活动日期</span><input class="input" name="dateLabel" type="date"></label><label><span>城市/地区</span><input class="input" name="city" value="${esc(prefillCity)}" placeholder="例如：太原"></label><label class="project-create-wide"><span>给客户看的活动说明</span><textarea class="input" name="description" rows="3" placeholder="活动回顾、感谢语或交付提示">${esc(prefillDescription)}</textarea></label><div class="project-create-modal-actions"><button class="btn secondary" type="button" data-close-project-create>取消</button><button class="btn" type="submit">创建并进入上传</button></div></form></section></div>` : ""}${loginModal()}`;
 
   document.querySelector("#openProjectCreateBtn")?.addEventListener("click", () => { state.projectCreateOpen = true; renderProjectsView(); });
   document.querySelectorAll("[data-close-project-create]").forEach(btn => btn.addEventListener("click", () => { state.projectCreateOpen = false; renderProjectsView(); }));

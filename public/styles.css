@@ -2970,3 +2970,15 @@ img { display: block; }
 
 .photo-view-placeholder { min-height: 140px; display: grid; place-items: center; padding: 24px; color: var(--muted); text-align: center; background: #f4f5f7; border-radius: 12px; }
 .project-preview-stage .photo-view-placeholder { min-height: 45vh; width: 100%; }
+
+/* B2B SOP quick filters, featured badge, methodology & action toolbar */
+.quick-filter-chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 22px; }
+.quick-chip { border: 1px solid var(--line, #e4dad0); background: #fff; color: var(--ink, #29251f); border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all .15s ease; }
+.quick-chip:hover { border-color: var(--accent, #ba512e); color: var(--accent, #ba512e); }
+.quick-chip.active { background: var(--accent, #ba512e); border-color: var(--accent, #ba512e); color: #fff; }
+.badge-featured { background: #d97706; color: #fff; font-weight: 700; }
+.sop-b2b-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+.sop-b2b-actions .btn { flex: 1 1 200px; justify-content: center; }
+.sop-methodology-card { background: #fff8f0; border: 1px solid #f0d7c2; border-radius: 14px; padding: 16px 18px; margin-bottom: 18px; }
+.sop-methodology-title { font-weight: 700; color: #9a3f20; margin-bottom: 8px; font-size: 15px; }
+.sop-methodology-body { white-space: pre-wrap; line-height: 1.65; color: #433b34; font-size: 14px; }
