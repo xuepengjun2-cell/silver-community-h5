@@ -881,7 +881,7 @@ function getHeroCaseSlides() {
     .filter(c => c && (c.cover || (Array.isArray(c.media) && c.media.length)))
     .map(c => {
       const s = caseMediaSummary(c);
-      const cover = c.cover || (s.imgs.length ? s.imgs[0].url : null);
+      const cover = caseCoverUrl(c);
       if (!cover) return null;
       return {
         createdAtMs: toTimeMs(c),
@@ -889,6 +889,7 @@ function getHeroCaseSlides() {
         title: c.title || "精彩案例",
         meta: [c.city, c.category, c.dateLabel].filter(Boolean).join(" · "),
         cover,
+        media: c.media,
         mediaCount: Array.isArray(c.media) ? c.media.length : 0
       };
     })
@@ -3054,9 +3055,18 @@ function caseMediaSummary(c) {
 }
 
 function caseCoverUrl(c) {
-  if (c.cover) return photoSource((c.media || []).find(m => m.url === c.cover) || {url:c.cover}, "thumbnail") || fallbackCover();
   const s = caseMediaSummary(c);
-  if (s.imgs.length) return photoSource(s.imgs[0], "thumbnail") || fallbackCover();
+  const readyImg = s.imgs.find(m => m && (m.thumbnailUrl || m.imageViewState === "ready"));
+  const chosen = readyImg || s.imgs[0];
+  if (chosen && chosen.url) {
+    return photoSource(chosen, "thumbnail") || publicUrl(chosen.url);
+  }
+  if (c && c.cover) {
+    const matched = (c.media || []).find(m => m.url === c.cover);
+    return photoSource(matched || { url: c.cover }, "thumbnail") || publicUrl(c.cover);
+  }
+  const poster = (s.videos || []).find(v => v && v.poster)?.poster;
+  if (poster) return publicUrl(poster);
   return fallbackCover();
 }
 
