@@ -139,7 +139,7 @@ function createPhotoViews(options) {
     const ref=source(media);if(!ref || stopped)return;
     const id=digest(ref.url),saved=entries[id];
     if(active?.id===id || validated.get(id)>Date.now() || saved?.retryAt>Date.now())return;
-    if(queue.size<128)queue.set(id,{...media});
+    if(queue.size<2048)queue.set(id,{...media});
     if(verified.has(id) && timer){clearTimeout(timer);timer=null;}
     schedule();
   }
